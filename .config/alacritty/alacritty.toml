@@ -8,8 +8,9 @@ padding = { x = 25, y = 25 }
 # Window decorations, can be "full", "none", "transparent", or "buttonless"
 decorations = "full"
 
-# [shell]
-# program = "/usr/local/bin/zsh"
+# Alacritty 0.14+ reads the shell from [terminal.shell]
+# [terminal.shell]
+# program = "/bin/zsh"
 
 [font]
 normal = { family = "JetBrainsMono Nerd Font Mono", style = "Regular" }
