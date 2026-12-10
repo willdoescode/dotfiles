@@ -73,18 +73,22 @@ opt.incsearch = true     -- Show search matches as you type
 
 -- Mouse and clipboard integration
 opt.mouse = "a"                               -- Enable mouse support
-opt.clipboard = "unnamedplus"                 -- Use system clipboard
+-- Use system clipboard. Set right after startup instead of during it, because
+-- setting it makes Neovim look for pbcopy/pbpaste before the first screen draws.
+vim.schedule(function()
+  opt.clipboard = "unnamedplus"
+end)
 
 -- Create in a function to ensure all dependencies are loaded
 local function setup_keymaps()
   -- Clear the space key first
   vim.keymap.set({ 'n', 'v' }, '<Space>', '<Nop>', { silent = true })
-  
+
   -- Essential keymaps with descriptive names for which-key
   vim.keymap.set('n', '<leader>w', ':w<CR>', { silent = true, desc = "Save file" })
   vim.keymap.set('n', '<leader>q', ':q<CR>', { silent = true, desc = "Quit" })
   vim.keymap.set('n', '<leader>h', ':nohl<CR>', { silent = true, desc = "Clear highlights" })
-  
+
   -- Additional keymaps
   vim.keymap.set('n', '<C-s>', ':w<CR>', { silent = true, desc = "Save file" })
   vim.keymap.set('n', '<C-h>', '<C-w>h', { desc = "Move to left window" })
@@ -99,7 +103,7 @@ setup_keymaps()
 
 -- Install lazy.nvim
 local lazypath = vim.fn.stdpath("data") .. "/lazy/lazy.nvim"
-if not vim.loop.fs_stat(lazypath) then
+if not (vim.uv or vim.loop).fs_stat(lazypath) then
   vim.fn.system({
     "git", "clone", "--filter=blob:none",
     "https://github.com/folke/lazy.nvim.git",
@@ -163,22 +167,60 @@ require("lazy").setup({
     end,
   },
 
-  -- LSP Support
+  -- LSP Support. Loads when you open a file instead of on every startup.
   {
     'neovim/nvim-lspconfig',
+    event = { "BufReadPre", "BufNewFile" },
     dependencies = {
       'williamboman/mason.nvim',
       'williamboman/mason-lspconfig.nvim',
+      'hrsh7th/cmp-nvim-lsp',
       {
         'j-hui/fidget.nvim',
         opts = {}
       },
     },
+    config = function()
+      require("mason-lspconfig").setup({
+        ensure_installed = { "lua_ls", "rust_analyzer", "pyright" },
+        automatic_installation = true,
+      })
+
+      local capabilities = require('cmp_nvim_lsp').default_capabilities()
+      local lspconfig = require('lspconfig')
+
+      local servers = { 'rust_analyzer', 'pyright', 'lua_ls' }
+      for _, lsp in ipairs(servers) do
+        lspconfig[lsp].setup({
+          capabilities = capabilities,
+          flags = {
+            debounce_text_changes = 150,
+          }
+        })
+      end
+    end,
   },
 
-  -- Fast completion
+  -- Language server installer. Its own spec so :Mason works before a file is open.
+  {
+    'williamboman/mason.nvim',
+    cmd = "Mason",
+    opts = {
+      ui = {
+        border = "none",
+        icons = {
+          package_installed = "✓",
+          package_pending = "➜",
+          package_uninstalled = "✗"
+        }
+      }
+    },
+  },
+
+  -- Fast completion. Loads the first time you enter insert mode.
   {
     'hrsh7th/nvim-cmp',
+    event = "InsertEnter",
     dependencies = {
       'hrsh7th/cmp-nvim-lsp',
       'hrsh7th/cmp-buffer',
@@ -188,7 +230,7 @@ require("lazy").setup({
     config = function()
       local cmp = require('cmp')
       local luasnip = require('luasnip')
-      
+
       cmp.setup({
         snippet = {
           expand = function(args)
@@ -217,13 +259,23 @@ require("lazy").setup({
 -- Modern fuzzy finder
   {
     'nvim-telescope/telescope.nvim',
-    dependencies = { 
+    dependencies = {
       'nvim-lua/plenary.nvim',
-      'nvim-telescope/telescope-fzf-native.nvim',
+      -- Native sorter, much faster on big projects. Built with `make`.
+      { 'nvim-telescope/telescope-fzf-native.nvim', build = 'make' },
     },
     cmd = 'Telescope',
+    -- Key bindings for Telescope. Declared here so they work from the start
+    -- (and load Telescope on first press), not only after running :Telescope.
+    keys = {
+      { '<leader>ff', function() require('telescope.builtin').find_files() end, desc = "Find files" },
+      { '<leader>fg', function() require('telescope.builtin').live_grep() end, desc = "Live grep" },
+      { '<leader>fb', function() require('telescope.builtin').buffers() end, desc = "Find buffers" },
+      { '<leader>fh', function() require('telescope.builtin').help_tags() end, desc = "Help tags" },
+    },
     config = function()
-      require('telescope').setup({
+      local telescope = require('telescope')
+      telescope.setup({
         defaults = {
           file_ignore_patterns = { "node_modules", ".git/", "dist/" },
           mappings = {
@@ -234,12 +286,8 @@ require("lazy").setup({
           },
         },
       })
-      -- Key bindings for Telescope
-      local builtin = require('telescope.builtin')
-      vim.keymap.set('n', '<leader>ff', builtin.find_files, { desc = "Find files" })
-      vim.keymap.set('n', '<leader>fg', builtin.live_grep, { desc = "Live grep" })
-      vim.keymap.set('n', '<leader>fb', builtin.buffers, { desc = "Find buffers" })
-      vim.keymap.set('n', '<leader>fh', builtin.help_tags, { desc = "Help tags" })
+      -- Use the native sorter once it's built; quietly skip it if not
+      pcall(telescope.load_extension, 'fzf')
     end,
   },
 
@@ -284,7 +332,7 @@ require("lazy").setup({
       status_formatter = nil,
     }
   },
-  
+
   -- ZSH support
   {
     "chrisbra/vim-zsh",
@@ -305,47 +353,6 @@ require("lazy").setup({
       })
     end
   },
-})
-
--- LSP Configuration
-require("mason").setup({
-  ui = {
-    border = "none",
-    icons = {
-      package_installed = "✓",
-      package_pending = "➜",
-      package_uninstalled = "✗"
-    }
-  }
-})
-
-require("mason-lspconfig").setup({
-  ensure_installed = { "lua_ls", "rust_analyzer", "pyright" },
-  automatic_installation = true,
-})
-
-local capabilities = require('cmp_nvim_lsp').default_capabilities()
-local lspconfig = require('lspconfig')
-
-local servers = { 'rust_analyzer', 'pyright', 'lua_ls' }
-for _, lsp in ipairs(servers) do
-  lspconfig[lsp].setup({
-    capabilities = capabilities,
-    flags = {
-      debounce_text_changes = 150,
-    }
-  })
-end
-
--- Optimize Lazy loading
-vim.api.nvim_create_autocmd("User", {
-  pattern = "LazyDone",
-  callback = function()
-    vim.schedule(function()
-      local stats = require("lazy").stats()
-      print(stats.details)
-    end)
-  end
 })
 
 -- Performance optimizations for large files
