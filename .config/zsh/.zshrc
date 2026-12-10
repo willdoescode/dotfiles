@@ -1,37 +1,28 @@
 #!/usr/bin/env zsh
 
+# Startup profiling: run `ZSH_PROFILE=1 zsh -i -c exit` to see what takes time,
+# or `zbench` to time 10 full login shells.
+[[ -n $ZSH_PROFILE ]] && zmodload zsh/zprof
+
 ###############################################################################
-#                          PERFORMANCE OPTIMIZATION                           #
+#                          INSTANT PROMPT (keep at top)                       #
 ###############################################################################
-# Enable Powerlevel10k instant prompt (must stay at top of zshrc)
+# Powerlevel10k instant prompt. Code that needs console input (password
+# prompts, [y/n] confirmations) must go above this block; everything else below.
 if [[ -r "${XDG_CACHE_HOME:-$HOME/.cache}/p10k-instant-prompt-${(%):-%n}.zsh" ]]; then
   source "${XDG_CACHE_HOME:-$HOME/.cache}/p10k-instant-prompt-${(%):-%n}.zsh"
 fi
-
-# Suppress warnings from instant prompt
-typeset -g POWERLEVEL9K_INSTANT_PROMPT=quiet
-if [[ -r "${XDG_CACHE_HOME:-$HOME/.cache}/p10k-instant-prompt-${(%):-%n}.zsh" ]]; then
-  source "${XDG_CACHE_HOME:-$HOME/.cache}/p10k-instant-prompt-${(%):-%n}.zsh"
-fi
-
-# Critical startup optimizations
-skip_global_compinit=1         # Skip global compinit
-DISABLE_MAGIC_FUNCTIONS=true   # Disable zsh magic functions
-ZSH_DISABLE_COMPFIX=true       # Disable completion fixing
-CASE_SENSITIVE="false"         # Case-insensitive completion
-HYPHEN_INSENSITIVE="true"      # Treat - and _ as same in completion
-DISABLE_AUTO_UPDATE="true"     # Disable auto-updates for faster startup
-COMPLETION_WAITING_DOTS="true" # Show dots during completion
-
-# Additional performance tuning
-DISABLE_UPDATE_PROMPT=true    # Disable update prompts
 
 ###############################################################################
 #                              PATH CONFIGURATION                             #
 ###############################################################################
-# Fast path setup with deduplication
-typeset -U PATH path
+# These two are used in the path list below, so they have to be set first
+export PNPM_HOME="$HOME/Library/pnpm"
+export PYENV_ROOT="$HOME/.pyenv"
+
+typeset -U PATH path fpath   # keep entries unique
 path=(
+  $PYENV_ROOT/bin
   $HOME/.local/bin
   $HOME/.cargo/bin
   $HOME/.ghcup/bin
@@ -48,6 +39,7 @@ path=(
   /sbin
   $path
 )
+path=($^path(N-/))           # drop directories that don't exist
 export PATH
 
 ###############################################################################
@@ -57,9 +49,6 @@ export PATH
 export EDITOR='nvim'
 export VISUAL='nvim'
 export GPG_TTY=$TTY  # $(tty) breaks under p10k instant prompt
-
-# PNPM configuration
-export PNPM_HOME="/Users/willlane/Library/pnpm"
 
 # FZF configuration
 export FZF_DEFAULT_OPTS="--height 40% --layout=reverse --border --preview 'bat --color=always {}'"
@@ -72,21 +61,14 @@ export BAT_STYLE="numbers,changes,header"
 # EZA configuration
 export EZA_COLORS="di=34:ex=31:ur=33:uw=31:ux=32:ue=32:gr=33:gw=31:gx=32:tr=33:tw=31:tx=32"
 
-# Pyenv configuration
-export PYENV_ROOT="$HOME/.pyenv"
-[[ -d $PYENV_ROOT/bin ]] && path=($PYENV_ROOT/bin $path)
-
 ###############################################################################
 #                               HISTORY CONFIG                                #
 ###############################################################################
-# Optimized history configuration for better search and navigation
-# Create history directory if it doesn't exist
-mkdir -p "${XDG_DATA_HOME:-$HOME/.local/share}/zsh"
 HISTFILE="${XDG_DATA_HOME:-$HOME/.local/share}/zsh/history"
+# Only runs mkdir the first time; zsh creates the file itself with 0600 permissions
+[[ -d ${HISTFILE:h} ]] || mkdir -p "${HISTFILE:h}"
 # Fallback to standard location if directory has issues
-[[ -w "${HISTFILE:h}" ]] || HISTFILE="$HOME/.zsh_history"
-# Fix permissions if needed
-[[ -f "$HISTFILE" ]] && chmod 600 "$HISTFILE"
+[[ -w ${HISTFILE:h} ]] || HISTFILE="$HOME/.zsh_history"
 HISTSIZE=1000000
 SAVEHIST=1000000
 
@@ -118,22 +100,18 @@ setopt PUSHD_MINUS              # Use +/- to navigate stack
 ###############################################################################
 #                              PLUGIN MANAGER                                 #
 ###############################################################################
-# Fast zinit setup - load only once if not already loaded
 ZINIT_HOME="${XDG_DATA_HOME:-${HOME}/.local/share}/zinit/zinit.git"
-if [[ ! -d $ZINIT_HOME ]]; then 
-  mkdir -p "$(dirname $ZINIT_HOME)"
+if [[ ! -d $ZINIT_HOME ]]; then
+  mkdir -p "${ZINIT_HOME:h}"
   git clone --depth 1 https://github.com/zdharma-continuum/zinit.git "$ZINIT_HOME"
 fi
-
-# Create zinit completion directory
-mkdir -p "${XDG_CACHE_HOME:-$HOME/.cache}/zinit/completions"
-
 source "${ZINIT_HOME}/zinit.zsh"
 
-# Consolidated plugin loading with dependencies
-# Syntax highlighting and autosuggestions
+# Every plugin below loads in Turbo mode, right after the first prompt appears.
+# compinit runs once, in the COMPLETION SYSTEM section, not here.
+
+# Syntax highlighting, autosuggestions and extra completions
 zinit wait lucid light-mode for \
-  atinit"zicompinit; zicdreplay" \
     zdharma-continuum/fast-syntax-highlighting \
   atload"_zsh_autosuggest_start" \
     zsh-users/zsh-autosuggestions \
@@ -146,44 +124,56 @@ zinit wait lucid for \
   atload"_my_git_aliases" \
     OMZ::plugins/git/git.plugin.zsh
 
-# Directory jumping and useful plugins
+# Useful extras. zoxide (EXTERNAL TOOLS below) provides `z`, and atuin owns the
+# Up arrow, so zsh-z and zsh-history-substring-search are no longer loaded.
 zinit wait lucid light-mode for \
-  agkozak/zsh-z \
   hlissner/zsh-autopair \
-  zsh-users/zsh-history-substring-search \
   MichaelAquilina/zsh-you-should-use
 
 ###############################################################################
 #                            AUTOSUGGESTIONS                                  #
 ###############################################################################
-# Optimized autosuggestion settings
-export ZSH_AUTOSUGGEST_USE_ASYNC=true
-export ZSH_AUTOSUGGEST_MANUAL_REBIND=true
-export ZSH_AUTOSUGGEST_BUFFER_MAX_SIZE=20
-export ZSH_AUTOSUGGEST_STRATEGY=(history completion)
+# Plain shell variables: only the plugin reads them, child processes don't need them
+ZSH_AUTOSUGGEST_USE_ASYNC=true
+ZSH_AUTOSUGGEST_MANUAL_REBIND=true
+ZSH_AUTOSUGGEST_BUFFER_MAX_SIZE=20
+ZSH_AUTOSUGGEST_STRATEGY=(history completion)
 
 ###############################################################################
 #                           COMPLETION SYSTEM                                 #
 ###############################################################################
-# Enable caching for faster completions
-zstyle ':completion::complete:*' use-cache on
-zstyle ':completion::complete:*' cache-path "${XDG_CACHE_HOME:-$HOME/.cache}/zsh/zcompcache"
-mkdir -p "${XDG_CACHE_HOME:-$HOME/.cache}/zsh/zcompcache"
-# Optimized completion setup with lazy loading
-fpath=($HOME/.local/share/zinit/plugins/zsh-users---zsh-completions/src $fpath)
+# Extra completion sources have to be on fpath before compinit runs
+fpath=(
+  $HOME/.local/share/zinit/plugins/zsh-users---zsh-completions/src
+  /opt/homebrew/share/zsh/site-functions    # completions for Homebrew-installed tools
+  $fpath
+)
 
-# Fast completion initialization - only rebuild when needed
+# One completion cache for everything
+zstyle ':completion:*' use-cache on
+zstyle ':completion:*' cache-path "${XDG_CACHE_HOME:-$HOME/.cache}/zsh/zcompcache"
+
+# Run the full compinit check (and rebuild the dump) at most once a day.
+# Every other startup loads the saved dump with -C, which skips the slow scan.
 autoload -Uz compinit
-if [[ -n ${ZDOTDIR}/.zcompdump(#qN.mh+24) ]]; then
-  compinit
-else
-  compinit -C
-fi
+() {
+  local dump=${ZDOTDIR:-$HOME}/.zcompdump
+  local -a stale=($dump(N.mh+24))      # non-empty when the dump is over a day old
+  if [[ -s $dump && -z $stale ]]; then
+    compinit -C -d $dump
+  else
+    compinit -d $dump
+    touch $dump                        # compinit leaves an unchanged dump's date alone
+  fi
+  # Byte-compile the dump so it loads faster (only after it changes)
+  if [[ ! $dump.zwc -nt $dump ]]; then
+    zcompile $dump.$$.zwc $dump && command mv -f -- $dump.$$.zwc $dump.zwc
+  fi
+}
+zinit cdreplay -q   # replay any compdef calls zinit captured before compinit
 
 # Completion style settings - consolidated
 zstyle ':completion:*' accept-exact '*(N)'
-zstyle ':completion:*' use-cache on
-zstyle ':completion:*' cache-path ~/.zsh/cache
 zstyle ':completion:*' matcher-list 'm:{a-zA-Z}={A-Za-z}' 'r:|[._-]=* r:|=*' 'l:|=* r:|=*'
 zstyle ':completion:*:*:kill:*:processes' list-colors '=(#b) #([0-9]#)*=0=01;31'
 zstyle ':completion:*:kill:*' command 'ps -u $USER -o pid,%cpu,tty,cputime,cmd'
@@ -200,6 +190,7 @@ bindkey "\e[H"    beginning-of-line  # Home
 bindkey "\e[F"    end-of-line        # End
 bindkey "\e[3~"   delete-char        # Delete
 bindkey "^?"      backward-delete-char    # Backspace
+# Up/Down fallbacks; atuin rebinds Up to its own search when it's installed
 bindkey "^[[A"    history-beginning-search-backward # Up arrow
 bindkey "^[[B"    history-beginning-search-forward  # Down arrow
 bindkey "^U"      kill-whole-line      # Ctrl + U
@@ -218,14 +209,11 @@ TMOUT=0  # Disable auto logout
 # Consolidated utility functions
 
 # Create directory and cd into it
-mcdir() { mkdir -p "$@" && cd "$@" }
+mcdir() { mkdir -p -- "$@" && cd -- "${@[-1]}" }
 
-# Git with hub integration - lazy loaded
-git() {
-  unfunction git
-  eval "$(hub alias -s)"
-  git "$@"
-} 
+# hub adds GitHub commands to git (pull-request, fork). A plain alias costs
+# nothing at startup, and it's skipped when hub isn't installed.
+(( $+commands[hub] )) && alias git=hub
 
 # Pyenv lazy loading
 pyenv() {
@@ -240,8 +228,9 @@ f() { fd --color always "$@" }
 # Fast content search with ripgrep
 r() { rg --color always --smart-case --line-number "$@" }
 
-# Quick directory jumping with z (alias for zoxide)
-j() { z "$@" }
+# Quick directory jumping with zoxide. An alias, so it works whether zoxide
+# defines `z` as a function (current versions) or an alias (older ones).
+alias j='z'
 
 # Fuzzy file opening
 fo() { ${EDITOR:-nvim} "$(fd --type file --hidden --exclude .git --exclude node_modules . | fzf)" }
@@ -261,6 +250,14 @@ timer() {
 # Preview function using bat
 preview() {
   fzf --preview 'bat --color=always --style=numbers --line-range=:500 {}' --preview-window=right:60%
+}
+
+# Measure shell startup: average of 10 full login shells
+zbench() {
+  zmodload zsh/datetime
+  local i start=$EPOCHREALTIME
+  for i in {1..10}; do zsh -lic exit; done
+  printf '%.0f ms per shell\n' $(( (EPOCHREALTIME - start) * 100 ))
 }
 
 # Extract information from various file types
@@ -343,7 +340,7 @@ alias reload='source ${ZDOTDIR:-$HOME}/.zshrc'         # Reload zsh config
 # Show command categories and their usage
 help() {
     local category=${1}
-    
+
     print_category() {
         echo "\033[1;34m${1}\033[0m"
         echo "\033[90m${(r:40::-:)}\033[0m"
@@ -404,6 +401,7 @@ help() {
             echo "\033[33mnote\033[0m             - Quick note taking (saves to ~/notes.md)"
             echo "\033[33mtimer\033[0m            - Set countdown timer with notification"
             echo "\033[33mpreview\033[0m          - Preview files with syntax highlighting"
+            echo "\033[33mzbench\033[0m           - Time shell startup (average of 10)"
             ;;
     esac
 }
@@ -411,43 +409,62 @@ help() {
 ###############################################################################
 #                            EXTERNAL TOOLS                                   #
 ###############################################################################
-# Load theme (p10k) - consolidated config loading
+# Load theme (p10k)
 source ~/powerlevel10k/powerlevel10k.zsh-theme
-[[ ! -f ~/.p10k.zsh ]] || source ~/.p10k.zsh
-[[ ! -f ~/.config/zsh/.p10k.zsh ]] || source ~/.config/zsh/.p10k.zsh
-
-# Initialize external tools - consolidated and deduped
-# Only run initializations once
-if [[ -z $__TOOLS_INITIALIZED ]]; then
-  # Initialize zoxide
-  if (( $+commands[zoxide] )); then
-    eval "$(zoxide init zsh)"
-  fi
-  
-  # Initialize atuin
-  if (( $+commands[atuin] )); then
-    eval "$(atuin init zsh)"
-  fi
-  
-  # Mark tools as initialized
-  __TOOLS_INITIALIZED=1
+# Prompt config. A p10k config file starts by resetting every POWERLEVEL9K_*
+# option, so only one file ever takes effect: ours, or ~/.p10k.zsh as a fallback.
+if [[ -r ${ZDOTDIR:-$HOME}/.p10k.zsh ]]; then
+  source ${ZDOTDIR:-$HOME}/.p10k.zsh
+elif [[ -r ~/.p10k.zsh ]]; then
+  source ~/.p10k.zsh
 fi
 
+# zoxide and atuin: source a saved copy of their `init zsh` output instead of
+# launching both programs on every startup. The copy rebuilds itself when a
+# tool is upgraded or reinstalled. To force a rebuild: rm -rf ~/.cache/zsh/init
+_cached_init() {
+  local bin=${commands[$1]:A} cache=${XDG_CACHE_HOME:-$HOME/.cache}/zsh/init/$1.zsh header=
+  [[ -n $bin ]] || return 1
+  [[ -r $cache ]] && read -r header < $cache
+  if [[ $header != "# $bin" || $bin -nt $cache ]]; then
+    [[ -d ${cache:h} ]] || mkdir -p ${cache:h}
+    if ! { print -r -- "# $bin" && command "$@" } >| $cache.$$; then
+      command rm -f -- $cache.$$
+      return 1
+    fi
+    command mv -f -- $cache.$$ $cache
+  fi
+  REPLY=$cache
+}
+
+# Only initialize once, so `reload` doesn't stack duplicate hooks
+if [[ -z $__TOOLS_INITIALIZED ]]; then
+  _cached_init zoxide init zsh && source $REPLY
+  _cached_init atuin init zsh && source $REPLY
+  __TOOLS_INITIALIZED=1
+fi
+unfunction _cached_init
+
+###############################################################################
+#                         PRIVATE / LOCAL SETTINGS                            #
+###############################################################################
 # Work-only settings, API keys and anything else private go in .zsh_local next
 # to this file. The dotfiles repo ignores it, so none of it gets published.
 [[ -r ${ZDOTDIR:-$HOME}/.zsh_local ]] && source ${ZDOTDIR:-$HOME}/.zsh_local
 
-# Final performance tuning
-# Determine zshrc location and compile if needed
-ACTUAL_ZSHRC="${ZDOTDIR:-$HOME}/.zshrc"
-[[ -f "$ACTUAL_ZSHRC" ]] || ACTUAL_ZSHRC="$HOME/.config/zsh/.zshrc"
-[[ -f "$ACTUAL_ZSHRC" ]] || ACTUAL_ZSHRC="$0"
+###############################################################################
+#                              FINAL TOUCHES                                  #
+###############################################################################
+# Byte-compile this file after edits so the next shell parses it faster.
+# -U keeps aliases out of the compiled copy, matching how zsh reads the plain file.
+() {
+  local rc=${ZDOTDIR:-$HOME}/.zshrc
+  if [[ -f $rc && ! $rc.zwc -nt $rc ]]; then
+    zcompile -U $rc
+  fi
+}
 
-if [[ -f "$ACTUAL_ZSHRC" && (! -f "${ACTUAL_ZSHRC}.zwc" || "$ACTUAL_ZSHRC" -nt "${ACTUAL_ZSHRC}.zwc") ]]; then
-  zcompile "$ACTUAL_ZSHRC" >/dev/null 2>&1
+# Print the startup profile when ZSH_PROFILE is set (see top of file)
+if [[ -n $ZSH_PROFILE ]]; then
+  zprof
 fi
-
-# Print startup time if zprof is loaded (uncomment to debug startup performance)
-# if [[ "$PROFILE_STARTUP" == true ]]; then
-#   zprof
-# fi
