@@ -22,6 +22,7 @@ export PYENV_ROOT="$HOME/.pyenv"
 
 typeset -U PATH path fpath   # keep entries unique
 path=(
+  $PYENV_ROOT/shims        # pyenv's python/pip, active without running pyenv first
   $PYENV_ROOT/bin
   $HOME/.local/bin
   $HOME/.cargo/bin
@@ -220,7 +221,8 @@ mcdir() { mkdir -p -- "$@" && cd -- "${@[-1]}" }
 # nothing at startup, and it's skipped when hub isn't installed.
 (( $+commands[hub] )) && alias git=hub
 
-# Pyenv lazy loading
+# Pyenv: its Pythons are already on PATH (shims, above). This only adds completions and
+# `pyenv shell`, which need the slower init, the first time you type pyenv.
 pyenv() {
   unfunction pyenv
   eval "$(command pyenv init -)"
