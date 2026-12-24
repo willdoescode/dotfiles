@@ -22,6 +22,7 @@ export PYENV_ROOT="$HOME/.pyenv"
 
 typeset -U PATH path fpath   # keep entries unique
 path=(
+  $PYENV_ROOT/shims        # pyenv's python/pip, active without running pyenv first
   $PYENV_ROOT/bin
   $HOME/.local/bin
   $HOME/.cargo/bin
@@ -50,8 +51,15 @@ export EDITOR='nvim'
 export VISUAL='nvim'
 export GPG_TTY=$TTY  # $(tty) breaks under p10k instant prompt
 
-# FZF configuration
-export FZF_DEFAULT_OPTS="--height 40% --layout=reverse --border --preview 'bat --color=always {}'"
+# FZF configuration. fd lists the files, so .gitignore is respected and dotfiles show up.
+# Previews are set per shortcut: a global file preview prints bat errors in every picker
+# that isn't listing files (branches, processes, folders).
+export FZF_DEFAULT_OPTS='--height=40% --layout=reverse --border'
+export FZF_DEFAULT_COMMAND='fd --type f --hidden --exclude .git --exclude node_modules'
+export FZF_CTRL_T_COMMAND=$FZF_DEFAULT_COMMAND
+export FZF_CTRL_T_OPTS="--preview 'bat --color=always --style=numbers --line-range=:300 {}'"
+export FZF_ALT_C_COMMAND='fd --type d --hidden --exclude .git --exclude node_modules'
+export FZF_ALT_C_OPTS="--preview 'eza --tree --level=2 --color=always {}'"
 
 # BAT configuration
 export MANPAGER="sh -c 'col -bx | bat -l man -p'"
@@ -110,8 +118,11 @@ source "${ZINIT_HOME}/zinit.zsh"
 # Every plugin below loads in Turbo mode, right after the first prompt appears.
 # compinit runs once, in the COMPLETION SYSTEM section, not here.
 
-# Syntax highlighting, autosuggestions and extra completions
+# fzf-tab turns the Tab menu into an fzf list. It has to load after compinit and before
+# the plugins below it, which wrap the Tab key.
+# Then syntax highlighting, autosuggestions and extra completions.
 zinit wait lucid light-mode for \
+    Aloxaf/fzf-tab \
     zdharma-continuum/fast-syntax-highlighting \
   atload"_zsh_autosuggest_start" \
     zsh-users/zsh-autosuggestions \
@@ -136,7 +147,7 @@ zinit wait lucid light-mode for \
 # Plain shell variables: only the plugin reads them, child processes don't need them
 ZSH_AUTOSUGGEST_USE_ASYNC=true
 ZSH_AUTOSUGGEST_MANUAL_REBIND=true
-ZSH_AUTOSUGGEST_BUFFER_MAX_SIZE=20
+ZSH_AUTOSUGGEST_BUFFER_MAX_SIZE=200   # long pastes only; at 20, suggestions stopped mid-command
 ZSH_AUTOSUGGEST_STRATEGY=(history completion)
 
 ###############################################################################
@@ -176,22 +187,37 @@ zinit cdreplay -q   # replay any compdef calls zinit captured before compinit
 zstyle ':completion:*' accept-exact '*(N)'
 zstyle ':completion:*' matcher-list 'm:{a-zA-Z}={A-Za-z}' 'r:|[._-]=* r:|=*' 'l:|=* r:|=*'
 zstyle ':completion:*:*:kill:*:processes' list-colors '=(#b) #([0-9]#)*=0=01;31'
-zstyle ':completion:*:kill:*' command 'ps -u $USER -o pid,%cpu,tty,cputime,cmd'
-zstyle ':completion:*' menu select
+zstyle ':completion:*:kill:*' command 'ps -u $USER -o pid,%cpu,tty,cputime,command'
+zstyle ':completion:*' menu no                 # fzf-tab draws the menu instead
+zstyle ':completion:*:descriptions' format '[%d]'
+zstyle ':completion:*' list-colors 'di=34' 'ex=31' 'ln=36'   # same colors as eza
+zstyle ':completion:*:git-checkout:*' sort false             # keep newest branches first
 _comp_options+=(globdots)
+
+# fzf-tab: preview folders for cd, and files for anything that opens them
+zstyle ':fzf-tab:*' switch-group '<' '>'       # < and > move between groups
+zstyle ':fzf-tab:complete:(cd|z|j|ls|eza):*' fzf-preview 'eza -1 --color=always $realpath'
+zstyle ':fzf-tab:complete:(nvim|vim|vi|bat|cat|less):*' fzf-preview \
+  '[[ -d $realpath ]] && eza -1 --color=always $realpath || bat --color=always --style=numbers --line-range=:200 $realpath'
 
 ###############################################################################
 #                            KEYBOARD SHORTCUTS                               #
 ###############################################################################
-# Consolidated key bindings for macOS/Alacritty
+# Pick emacs keys explicitly. Without this, zsh guesses from $EDITOR: "nvim" contains
+# "vi", so any shell that inherits it (a tmux pane, nvim's :terminal, typing `zsh`)
+# starts in vi mode while the first one doesn't. Prefer vi keys? Use `bindkey -v`.
+bindkey -e
+
+# Consolidated key bindings for macOS terminals
 bindkey "\e[1;3D" backward-word      # Alt + Left
 bindkey "\e[1;3C" forward-word       # Alt + Right
 bindkey "\e[H"    beginning-of-line  # Home
 bindkey "\e[F"    end-of-line        # End
 bindkey "\e[3~"   delete-char        # Delete
 bindkey "^?"      backward-delete-char    # Backspace
-# Up/Down fallbacks; atuin rebinds Up to its own search when it's installed
-bindkey "^[[A"    history-beginning-search-backward # Up arrow
+# Up belongs to atuin. Only bind it here when atuin isn't installed: atuin binds its keys
+# once per shell, so binding Up on every pass would take it away again after `reload`.
+(( $+commands[atuin] )) || bindkey "^[[A" history-beginning-search-backward # Up arrow
 bindkey "^[[B"    history-beginning-search-forward  # Down arrow
 bindkey "^U"      kill-whole-line      # Ctrl + U
 bindkey "^K"      kill-line            # Ctrl + K
@@ -211,11 +237,8 @@ TMOUT=0  # Disable auto logout
 # Create directory and cd into it
 mcdir() { mkdir -p -- "$@" && cd -- "${@[-1]}" }
 
-# hub adds GitHub commands to git (pull-request, fork). A plain alias costs
-# nothing at startup, and it's skipped when hub isn't installed.
-(( $+commands[hub] )) && alias git=hub
-
-# Pyenv lazy loading
+# Pyenv: its Pythons are already on PATH (shims, above). This only adds completions and
+# `pyenv shell`, which need the slower init, the first time you type pyenv.
 pyenv() {
   unfunction pyenv
   eval "$(command pyenv init -)"
@@ -232,8 +255,13 @@ r() { rg --color always --smart-case --line-number "$@" }
 # defines `z` as a function (current versions) or an alias (older ones).
 alias j='z'
 
-# Fuzzy file opening
-fo() { ${EDITOR:-nvim} "$(fd --type file --hidden --exclude .git --exclude node_modules . | fzf)" }
+# Fuzzy file opening. Esc cancels instead of opening an empty file; Tab picks several.
+fo() {
+  local -a files
+  files=(${(f)"$(fd --type f --hidden --exclude .git --exclude node_modules |
+    fzf --multi --preview 'bat --color=always --style=numbers --line-range=:300 {}')"})
+  (( $#files )) && ${EDITOR:-nvim} -- $files
+}
 
 # Quick note taking
 note() {
@@ -313,15 +341,19 @@ _my_git_aliases() {
   alias gpu='git pull'
   alias gs='git status -sb'       # Short status
   alias gd='git diff'
-  alias gpr='git pull-request'    # Create PR
-  alias gf='git fork'             # Fork repo
+  alias gpr='gh pr create'        # Create PR
+  alias gf='gh repo fork'         # Fork repo
+  alias lg='lazygit'              # Full-screen git: stage lines, rebase, browse history
 }
 _my_git_aliases
 
 # File listing - consolidated
-alias ls='eza --group-directories-first --color=always --color-scale size -aa --git -l --time-style=long-iso --group --header --binary --classify --color-scale-mode=gradient'
+_eza_flags='--group-directories-first --color=always --color-scale size --git -l --time-style=long-iso --group --header --binary --classify --color-scale-mode=gradient'
+alias ls="eza -aa $_eza_flags"
 alias ll='ls'
-alias lt='ls --tree'
+# Not `ls --tree`: eza refuses to combine --tree with -aa (which adds . and ..)
+alias lt="eza -a --tree --ignore-glob='.git|node_modules' $_eza_flags"
+unset _eza_flags
 
 # Bat aliases
 alias cat='bat --paging=never'              # Replace cat with bat
@@ -330,7 +362,8 @@ alias bathelp='bat --plain --language=help' # Special help viewing
 alias batdiff='git diff --name-only --relative | xargs bat --diff'  # Show git changes
 
 # System maintenance aliases
-alias brewup='brew update && brew upgrade && brew upgrade --cask && brew cleanup && brew doctor && brew autoremove'
+# doctor goes last and after `;`, because it exits non-zero on any warning
+alias brewup='brew update && brew upgrade && brew autoremove && brew cleanup; brew doctor'
 alias zshrc='${EDITOR:-vim} ${ZDOTDIR:-$HOME}/.zshrc'  # Edit zshrc quickly
 alias reload='source ${ZDOTDIR:-$HOME}/.zshrc'         # Reload zsh config
 
@@ -381,6 +414,7 @@ help() {
             echo "\033[33mgd\033[0m               - git diff"
             echo "\033[33mgpr\033[0m              - Create pull request"
             echo "\033[33mgf\033[0m               - Fork repository"
+            echo "\033[33mlg\033[0m               - lazygit, a full-screen git interface"
             ;;
         "nav")
             print_category "Navigation"
@@ -394,7 +428,10 @@ help() {
             print_category "Search Tools"
             echo "\033[33mf\033[0m                - Fast file search (fd)"
             echo "\033[33mr\033[0m                - Fast content search (ripgrep)"
-            echo "\033[33mfo\033[0m               - Fuzzy find and open file"
+            echo "\033[33mfo\033[0m               - Fuzzy find and open files (Tab marks several)"
+            echo "\033[33mCtrl-T\033[0m           - Insert a file into the command you're typing"
+            echo "\033[33mAlt-C\033[0m            - Jump to a folder"
+            echo "\033[33m**<Tab>\033[0m          - Fuzzy-complete a path in any command"
             ;;
         "utils")
             print_category "Utilities"
@@ -419,8 +456,8 @@ elif [[ -r ~/.p10k.zsh ]]; then
   source ~/.p10k.zsh
 fi
 
-# zoxide and atuin: source a saved copy of their `init zsh` output instead of
-# launching both programs on every startup. The copy rebuilds itself when a
+# fzf, zoxide and atuin: source a saved copy of their init output instead of
+# launching all three on every startup. The copy rebuilds itself when a
 # tool is upgraded or reinstalled. To force a rebuild: rm -rf ~/.cache/zsh/init
 _cached_init() {
   local bin=${commands[$1]:A} cache=${XDG_CACHE_HOME:-$HOME/.cache}/zsh/init/$1.zsh header=
@@ -434,11 +471,19 @@ _cached_init() {
     fi
     command mv -f -- $cache.$$ $cache
   fi
+  # Byte-compile the copy as well, so zsh doesn't re-parse it in every new shell
+  if [[ ! $cache.zwc -nt $cache ]]; then
+    zcompile -U $cache.$$.zwc $cache && command mv -f -- $cache.$$.zwc $cache.zwc
+  fi
   REPLY=$cache
 }
 
 # Only initialize once, so `reload` doesn't stack duplicate hooks
 if [[ -z $__TOOLS_INITIALIZED ]]; then
+  # Ctrl-T: insert a file, Alt-C: cd into a folder, `**<Tab>`: fuzzy-complete a path.
+  # Loads before atuin, which then takes over Ctrl-R. Skipped when there's no terminal
+  # (apps that run `zsh -i` to read your environment), because fzf prints errors there.
+  [[ -n $TTY ]] && _cached_init fzf --zsh && source $REPLY
   _cached_init zoxide init zsh && source $REPLY
   _cached_init atuin init zsh && source $REPLY
   __TOOLS_INITIALIZED=1

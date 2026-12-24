@@ -8,6 +8,10 @@ padding = { x = 25, y = 25 }
 # Window decorations, can be "full", "none", "transparent", or "buttonless"
 decorations = "full"
 
+# Left Option acts as Alt, so Alt-C, Alt-., Alt-B/F work in the shell and nvim.
+# Right Option still types special characters.
+option_as_alt = "OnlyLeft"
+
 # Alacritty 0.14+ reads the shell from [terminal.shell]
 # [terminal.shell]
 # program = "/bin/zsh"
