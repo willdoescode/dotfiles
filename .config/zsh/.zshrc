@@ -470,6 +470,10 @@ _cached_init() {
     fi
     command mv -f -- $cache.$$ $cache
   fi
+  # Byte-compile the copy as well, so zsh doesn't re-parse it in every new shell
+  if [[ ! $cache.zwc -nt $cache ]]; then
+    zcompile -U $cache.$$.zwc $cache && command mv -f -- $cache.$$.zwc $cache.zwc
+  fi
   REPLY=$cache
 }
 
