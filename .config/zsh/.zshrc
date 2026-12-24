@@ -215,8 +215,9 @@ bindkey "\e[H"    beginning-of-line  # Home
 bindkey "\e[F"    end-of-line        # End
 bindkey "\e[3~"   delete-char        # Delete
 bindkey "^?"      backward-delete-char    # Backspace
-# Up/Down fallbacks; atuin rebinds Up to its own search when it's installed
-bindkey "^[[A"    history-beginning-search-backward # Up arrow
+# Up belongs to atuin. Only bind it here when atuin isn't installed: atuin binds its keys
+# once per shell, so binding Up on every pass would take it away again after `reload`.
+(( $+commands[atuin] )) || bindkey "^[[A" history-beginning-search-backward # Up arrow
 bindkey "^[[B"    history-beginning-search-forward  # Down arrow
 bindkey "^U"      kill-whole-line      # Ctrl + U
 bindkey "^K"      kill-line            # Ctrl + K
