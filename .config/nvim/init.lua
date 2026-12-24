@@ -230,16 +230,14 @@ require("lazy").setup({
       'hrsh7th/cmp-nvim-lsp',
       'hrsh7th/cmp-buffer',
       'hrsh7th/cmp-path',
-      'L3MON4D3/LuaSnip',
     },
     config = function()
       local cmp = require('cmp')
-      local luasnip = require('luasnip')
 
       cmp.setup({
         snippet = {
           expand = function(args)
-            luasnip.lsp_expand(args.body)
+            vim.snippet.expand(args.body)
           end,
         },
         mapping = cmp.mapping.preset.insert({
@@ -250,7 +248,6 @@ require("lazy").setup({
         }),
         sources = {
           { name = 'nvim_lsp' },
-          { name = 'luasnip' },
           { name = 'buffer', keyword_length = 5 },
           { name = 'path' },
         },
