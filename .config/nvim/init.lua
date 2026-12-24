@@ -177,8 +177,8 @@ require("lazy").setup({
     'neovim/nvim-lspconfig',
     event = { "BufReadPre", "BufNewFile" },
     dependencies = {
-      'williamboman/mason.nvim',
-      'williamboman/mason-lspconfig.nvim',
+      'mason-org/mason.nvim',
+      'mason-org/mason-lspconfig.nvim',
       'hrsh7th/cmp-nvim-lsp',
       {
         'j-hui/fidget.nvim',
@@ -186,29 +186,24 @@ require("lazy").setup({
       },
     },
     config = function()
-      require("mason-lspconfig").setup({
-        ensure_installed = { "lua_ls", "rust_analyzer", "pyright" },
-        automatic_installation = true,
-      })
+      local servers = { 'lua_ls', 'rust_analyzer', 'pyright' }
 
-      local capabilities = require('cmp_nvim_lsp').default_capabilities()
-      local lspconfig = require('lspconfig')
+      -- Tell every server what nvim-cmp can handle, so they send full completions
+      vim.lsp.config('*', { capabilities = require('cmp_nvim_lsp').default_capabilities() })
 
-      local servers = { 'rust_analyzer', 'pyright', 'lua_ls' }
-      for _, lsp in ipairs(servers) do
-        lspconfig[lsp].setup({
-          capabilities = capabilities,
-          flags = {
-            debounce_text_changes = 150,
-          }
-        })
-      end
+      -- Runs once the file is on screen, so opening one never waits for Mason or a server
+      vim.schedule(function()
+        vim.lsp.enable(servers)
+        -- Installs the ones above if they're missing, and turns on anything else you
+        -- install with :Mason
+        require('mason-lspconfig').setup({ ensure_installed = servers })
+      end)
     end,
   },
 
   -- Language server installer. Its own spec so :Mason works before a file is open.
   {
-    'williamboman/mason.nvim',
+    'mason-org/mason.nvim',
     cmd = "Mason",
     opts = {
       ui = {
