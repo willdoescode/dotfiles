@@ -310,7 +310,17 @@ require("lazy").setup({
     'numToStr/Comment.nvim',
     event = "VeryLazy",
     config = function()
-      require('Comment').setup()
+      require('Comment').setup({
+        -- Since Neovim 0.12, asking for a parser that isn't installed returns nil instead
+        -- of an error. This plugin doesn't expect that, so gcc did nothing in zsh, TOML,
+        -- YAML and so on. For those files, answer before it asks.
+        pre_hook = function(ctx)
+          if vim.treesitter.get_parser(0, nil, { error = false }) then return end
+          local linewise = ctx.ctype == require('Comment.utils').ctype.linewise
+          return require('Comment.ft').get(vim.bo.filetype, ctx.ctype)
+            or (linewise and vim.bo.commentstring or nil)
+        end,
+      })
     end,
   },
 
