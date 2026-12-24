@@ -1,0 +1,72 @@
+# Ghostty: the same look as alacritty.toml, plus splits, a drop-down terminal and
+# notifications. After editing, press Cmd+Shift+, to reload.
+# `ghostty +validate-config` checks this file, `ghostty +list-keybinds` shows every shortcut.
+
+# ---- Look: copied from alacritty.toml ----------------------------------------
+font-family = JetBrainsMono Nerd Font Mono
+font-size = 14
+# Ghostty draws JetBrains Mono's ligatures (=>, !=, ->), which Alacritty can't.
+# Uncomment to turn them off:
+# font-feature = -calt
+
+background-opacity = 0.9
+window-padding-x = 25
+window-padding-y = 25
+cursor-style = bar
+cursor-style-blink = false
+
+background = #1D1F21
+foreground = #C5C8C6
+cursor-color = cell-foreground
+cursor-text = cell-background
+
+palette = 0=#1D1F21
+palette = 1=#CC6666
+palette = 2=#B5BD68
+palette = 3=#F0C674
+palette = 4=#81A2BE
+palette = 5=#B294BB
+palette = 6=#8ABEB7
+palette = 7=#C5C8C6
+palette = 8=#969896
+palette = 9=#FF3333
+palette = 10=#9EC400
+palette = 11=#F0C674
+palette = 12=#81A2BE
+palette = 13=#B77EE0
+palette = 14=#8ABEB7
+palette = 15=#FFFFFF
+
+# ---- Keys --------------------------------------------------------------------
+# Left Option acts as Alt for the shell and nvim (Alt-C, Alt-., Alt-B/F).
+# Right Option still types special characters.
+macos-option-as-alt = left
+
+# Ctrl+` drops a terminal down over whatever app you're in. macOS asks for
+# Accessibility permission the first time. VS Code uses the same key for its own
+# terminal, so pick another one here if that gets in the way.
+keybind = global:ctrl+backquote=toggle_quick_terminal
+
+# Built in: Cmd+D splits right, Cmd+Shift+D splits down, Cmd+Shift+Enter zooms a split,
+# Cmd+Up/Down jumps between prompts, Cmd+F searches scrollback.
+# These add vim-style movement between splits.
+keybind = cmd+ctrl+h=goto_split:left
+keybind = cmd+ctrl+j=goto_split:down
+keybind = cmd+ctrl+k=goto_split:up
+keybind = cmd+ctrl+l=goto_split:right
+
+# ---- Behavior ----------------------------------------------------------------
+# Reopen windows, tabs and splits, in the same folders, after quitting.
+window-save-state = always
+
+# Desktop notification when a command that ran 15+ seconds finishes while you're
+# in another app.
+notify-on-command-finish = unfocused
+notify-on-command-finish-action = no-bell,notify
+notify-on-command-finish-after = 15s
+
+# Other machines don't know Ghostty's terminal type. This installs it over ssh the
+# first time you connect, and falls back to xterm-256color if it can't.
+shell-integration-features = ssh-env,ssh-terminfo
+
+mouse-hide-while-typing = true
