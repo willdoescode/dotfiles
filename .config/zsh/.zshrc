@@ -53,11 +53,12 @@ export GPG_TTY=$TTY  # $(tty) breaks under p10k instant prompt
 
 # FZF configuration. fd lists the files, so .gitignore is respected and dotfiles show up.
 # Previews are set per shortcut: a global file preview prints bat errors in every picker
-# that isn't listing files (branches, processes, folders).
+# that isn't listing files (branches, processes, folders). --force-colorization keeps the
+# line numbers, which bat 0.27+ drops when its output isn't going straight to a terminal.
 export FZF_DEFAULT_OPTS='--height=40% --layout=reverse --border'
 export FZF_DEFAULT_COMMAND='fd --type f --hidden --exclude .git --exclude node_modules'
 export FZF_CTRL_T_COMMAND=$FZF_DEFAULT_COMMAND
-export FZF_CTRL_T_OPTS="--preview 'bat --color=always --style=numbers --line-range=:300 {}'"
+export FZF_CTRL_T_OPTS="--preview 'bat --force-colorization --style=numbers --line-range=:300 {}'"
 export FZF_ALT_C_COMMAND='fd --type d --hidden --exclude .git --exclude node_modules'
 export FZF_ALT_C_OPTS="--preview 'eza --tree --level=2 --color=always {}'"
 
@@ -198,7 +199,7 @@ _comp_options+=(globdots)
 zstyle ':fzf-tab:*' switch-group '<' '>'       # < and > move between groups
 zstyle ':fzf-tab:complete:(cd|z|j|ls|eza):*' fzf-preview 'eza -1 --color=always $realpath'
 zstyle ':fzf-tab:complete:(nvim|vim|vi|bat|cat|less):*' fzf-preview \
-  '[[ -d $realpath ]] && eza -1 --color=always $realpath || bat --color=always --style=numbers --line-range=:200 $realpath'
+  '[[ -d $realpath ]] && eza -1 --color=always $realpath || bat --force-colorization --style=numbers --line-range=:200 $realpath'
 
 ###############################################################################
 #                            KEYBOARD SHORTCUTS                               #
@@ -259,7 +260,7 @@ alias j='z'
 fo() {
   local -a files
   files=(${(f)"$(fd --type f --hidden --exclude .git --exclude node_modules |
-    fzf --multi --preview 'bat --color=always --style=numbers --line-range=:300 {}')"})
+    fzf --multi --preview 'bat --force-colorization --style=numbers --line-range=:300 {}')"})
   (( $#files )) && ${EDITOR:-nvim} -- $files
 }
 
@@ -277,7 +278,7 @@ timer() {
 
 # Preview function using bat
 preview() {
-  fzf --preview 'bat --color=always --style=numbers --line-range=:500 {}' --preview-window=right:60%
+  fzf --preview 'bat --force-colorization --style=numbers --line-range=:500 {}' --preview-window=right:60%
 }
 
 # Measure shell startup: average of 10 full login shells
