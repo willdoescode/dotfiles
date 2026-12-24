@@ -177,7 +177,7 @@ zinit cdreplay -q   # replay any compdef calls zinit captured before compinit
 zstyle ':completion:*' accept-exact '*(N)'
 zstyle ':completion:*' matcher-list 'm:{a-zA-Z}={A-Za-z}' 'r:|[._-]=* r:|=*' 'l:|=* r:|=*'
 zstyle ':completion:*:*:kill:*:processes' list-colors '=(#b) #([0-9]#)*=0=01;31'
-zstyle ':completion:*:kill:*' command 'ps -u $USER -o pid,%cpu,tty,cputime,cmd'
+zstyle ':completion:*:kill:*' command 'ps -u $USER -o pid,%cpu,tty,cputime,command'
 zstyle ':completion:*' menu select
 _comp_options+=(globdots)
 
@@ -326,9 +326,12 @@ _my_git_aliases() {
 _my_git_aliases
 
 # File listing - consolidated
-alias ls='eza --group-directories-first --color=always --color-scale size -aa --git -l --time-style=long-iso --group --header --binary --classify --color-scale-mode=gradient'
+_eza_flags='--group-directories-first --color=always --color-scale size --git -l --time-style=long-iso --group --header --binary --classify --color-scale-mode=gradient'
+alias ls="eza -aa $_eza_flags"
 alias ll='ls'
-alias lt='ls --tree'
+# Not `ls --tree`: eza refuses to combine --tree with -aa (which adds . and ..)
+alias lt="eza -a --tree --ignore-glob='.git|node_modules' $_eza_flags"
+unset _eza_flags
 
 # Bat aliases
 alias cat='bat --paging=never'              # Replace cat with bat
@@ -337,7 +340,8 @@ alias bathelp='bat --plain --language=help' # Special help viewing
 alias batdiff='git diff --name-only --relative | xargs bat --diff'  # Show git changes
 
 # System maintenance aliases
-alias brewup='brew update && brew upgrade && brew upgrade --cask && brew cleanup && brew doctor && brew autoremove'
+# doctor goes last and after `;`, because it exits non-zero on any warning
+alias brewup='brew update && brew upgrade && brew autoremove && brew cleanup; brew doctor'
 alias zshrc='${EDITOR:-vim} ${ZDOTDIR:-$HOME}/.zshrc'  # Edit zshrc quickly
 alias reload='source ${ZDOTDIR:-$HOME}/.zshrc'         # Reload zsh config
 
