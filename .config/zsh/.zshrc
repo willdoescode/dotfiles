@@ -236,10 +236,6 @@ TMOUT=0  # Disable auto logout
 # Create directory and cd into it
 mcdir() { mkdir -p -- "$@" && cd -- "${@[-1]}" }
 
-# hub adds GitHub commands to git (pull-request, fork). A plain alias costs
-# nothing at startup, and it's skipped when hub isn't installed.
-(( $+commands[hub] )) && alias git=hub
-
 # Pyenv: its Pythons are already on PATH (shims, above). This only adds completions and
 # `pyenv shell`, which need the slower init, the first time you type pyenv.
 pyenv() {
@@ -344,8 +340,9 @@ _my_git_aliases() {
   alias gpu='git pull'
   alias gs='git status -sb'       # Short status
   alias gd='git diff'
-  alias gpr='git pull-request'    # Create PR
-  alias gf='git fork'             # Fork repo
+  alias gpr='gh pr create'        # Create PR
+  alias gf='gh repo fork'         # Fork repo
+  alias lg='lazygit'              # Full-screen git: stage lines, rebase, browse history
 }
 _my_git_aliases
 
@@ -416,6 +413,7 @@ help() {
             echo "\033[33mgd\033[0m               - git diff"
             echo "\033[33mgpr\033[0m              - Create pull request"
             echo "\033[33mgf\033[0m               - Fork repository"
+            echo "\033[33mlg\033[0m               - lazygit, a full-screen git interface"
             ;;
         "nav")
             print_category "Navigation"
@@ -429,7 +427,10 @@ help() {
             print_category "Search Tools"
             echo "\033[33mf\033[0m                - Fast file search (fd)"
             echo "\033[33mr\033[0m                - Fast content search (ripgrep)"
-            echo "\033[33mfo\033[0m               - Fuzzy find and open file"
+            echo "\033[33mfo\033[0m               - Fuzzy find and open files (Tab marks several)"
+            echo "\033[33mCtrl-T\033[0m           - Insert a file into the command you're typing"
+            echo "\033[33mAlt-C\033[0m            - Jump to a folder"
+            echo "\033[33m**<Tab>\033[0m          - Fuzzy-complete a path in any command"
             ;;
         "utils")
             print_category "Utilities"
