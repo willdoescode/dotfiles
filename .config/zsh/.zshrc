@@ -183,7 +183,12 @@ _comp_options+=(globdots)
 ###############################################################################
 #                            KEYBOARD SHORTCUTS                               #
 ###############################################################################
-# Consolidated key bindings for macOS/Alacritty
+# Pick emacs keys explicitly. Without this, zsh guesses from $EDITOR: "nvim" contains
+# "vi", so any shell that inherits it (a tmux pane, nvim's :terminal, typing `zsh`)
+# starts in vi mode while the first one doesn't. Prefer vi keys? Use `bindkey -v`.
+bindkey -e
+
+# Consolidated key bindings for macOS terminals
 bindkey "\e[1;3D" backward-word      # Alt + Left
 bindkey "\e[1;3C" forward-word       # Alt + Right
 bindkey "\e[H"    beginning-of-line  # Home
