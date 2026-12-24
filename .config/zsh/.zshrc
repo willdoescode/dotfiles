@@ -118,8 +118,11 @@ source "${ZINIT_HOME}/zinit.zsh"
 # Every plugin below loads in Turbo mode, right after the first prompt appears.
 # compinit runs once, in the COMPLETION SYSTEM section, not here.
 
-# Syntax highlighting, autosuggestions and extra completions
+# fzf-tab turns the Tab menu into an fzf list. It has to load after compinit and before
+# the plugins below it, which wrap the Tab key.
+# Then syntax highlighting, autosuggestions and extra completions.
 zinit wait lucid light-mode for \
+    Aloxaf/fzf-tab \
     zdharma-continuum/fast-syntax-highlighting \
   atload"_zsh_autosuggest_start" \
     zsh-users/zsh-autosuggestions \
@@ -185,8 +188,17 @@ zstyle ':completion:*' accept-exact '*(N)'
 zstyle ':completion:*' matcher-list 'm:{a-zA-Z}={A-Za-z}' 'r:|[._-]=* r:|=*' 'l:|=* r:|=*'
 zstyle ':completion:*:*:kill:*:processes' list-colors '=(#b) #([0-9]#)*=0=01;31'
 zstyle ':completion:*:kill:*' command 'ps -u $USER -o pid,%cpu,tty,cputime,command'
-zstyle ':completion:*' menu select
+zstyle ':completion:*' menu no                 # fzf-tab draws the menu instead
+zstyle ':completion:*:descriptions' format '[%d]'
+zstyle ':completion:*' list-colors 'di=34' 'ex=31' 'ln=36'   # same colors as eza
+zstyle ':completion:*:git-checkout:*' sort false             # keep newest branches first
 _comp_options+=(globdots)
+
+# fzf-tab: preview folders for cd, and files for anything that opens them
+zstyle ':fzf-tab:*' switch-group '<' '>'       # < and > move between groups
+zstyle ':fzf-tab:complete:(cd|z|j|ls|eza):*' fzf-preview 'eza -1 --color=always $realpath'
+zstyle ':fzf-tab:complete:(nvim|vim|vi|bat|cat|less):*' fzf-preview \
+  '[[ -d $realpath ]] && eza -1 --color=always $realpath || bat --color=always --style=numbers --line-range=:200 $realpath'
 
 ###############################################################################
 #                            KEYBOARD SHORTCUTS                               #
