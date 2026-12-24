@@ -137,7 +137,7 @@ zinit wait lucid light-mode for \
 # Plain shell variables: only the plugin reads them, child processes don't need them
 ZSH_AUTOSUGGEST_USE_ASYNC=true
 ZSH_AUTOSUGGEST_MANUAL_REBIND=true
-ZSH_AUTOSUGGEST_BUFFER_MAX_SIZE=20
+ZSH_AUTOSUGGEST_BUFFER_MAX_SIZE=200   # long pastes only; at 20, suggestions stopped mid-command
 ZSH_AUTOSUGGEST_STRATEGY=(history completion)
 
 ###############################################################################
