@@ -51,8 +51,15 @@ export EDITOR='nvim'
 export VISUAL='nvim'
 export GPG_TTY=$TTY  # $(tty) breaks under p10k instant prompt
 
-# FZF configuration
-export FZF_DEFAULT_OPTS="--height 40% --layout=reverse --border --preview 'bat --color=always {}'"
+# FZF configuration. fd lists the files, so .gitignore is respected and dotfiles show up.
+# Previews are set per shortcut: a global file preview prints bat errors in every picker
+# that isn't listing files (branches, processes, folders).
+export FZF_DEFAULT_OPTS='--height=40% --layout=reverse --border'
+export FZF_DEFAULT_COMMAND='fd --type f --hidden --exclude .git --exclude node_modules'
+export FZF_CTRL_T_COMMAND=$FZF_DEFAULT_COMMAND
+export FZF_CTRL_T_OPTS="--preview 'bat --color=always --style=numbers --line-range=:300 {}'"
+export FZF_ALT_C_COMMAND='fd --type d --hidden --exclude .git --exclude node_modules'
+export FZF_ALT_C_OPTS="--preview 'eza --tree --level=2 --color=always {}'"
 
 # BAT configuration
 export MANPAGER="sh -c 'col -bx | bat -l man -p'"
@@ -239,8 +246,13 @@ r() { rg --color always --smart-case --line-number "$@" }
 # defines `z` as a function (current versions) or an alias (older ones).
 alias j='z'
 
-# Fuzzy file opening
-fo() { ${EDITOR:-nvim} "$(fd --type file --hidden --exclude .git --exclude node_modules . | fzf)" }
+# Fuzzy file opening. Esc cancels instead of opening an empty file; Tab picks several.
+fo() {
+  local -a files
+  files=(${(f)"$(fd --type f --hidden --exclude .git --exclude node_modules |
+    fzf --multi --preview 'bat --color=always --style=numbers --line-range=:300 {}')"})
+  (( $#files )) && ${EDITOR:-nvim} -- $files
+}
 
 # Quick note taking
 note() {
@@ -430,8 +442,8 @@ elif [[ -r ~/.p10k.zsh ]]; then
   source ~/.p10k.zsh
 fi
 
-# zoxide and atuin: source a saved copy of their `init zsh` output instead of
-# launching both programs on every startup. The copy rebuilds itself when a
+# fzf, zoxide and atuin: source a saved copy of their init output instead of
+# launching all three on every startup. The copy rebuilds itself when a
 # tool is upgraded or reinstalled. To force a rebuild: rm -rf ~/.cache/zsh/init
 _cached_init() {
   local bin=${commands[$1]:A} cache=${XDG_CACHE_HOME:-$HOME/.cache}/zsh/init/$1.zsh header=
@@ -450,6 +462,10 @@ _cached_init() {
 
 # Only initialize once, so `reload` doesn't stack duplicate hooks
 if [[ -z $__TOOLS_INITIALIZED ]]; then
+  # Ctrl-T: insert a file, Alt-C: cd into a folder, `**<Tab>`: fuzzy-complete a path.
+  # Loads before atuin, which then takes over Ctrl-R. Skipped when there's no terminal
+  # (apps that run `zsh -i` to read your environment), because fzf prints errors there.
+  [[ -n $TTY ]] && _cached_init fzf --zsh && source $REPLY
   _cached_init zoxide init zsh && source $REPLY
   _cached_init atuin init zsh && source $REPLY
   __TOOLS_INITIALIZED=1
