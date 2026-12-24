@@ -4,6 +4,8 @@ Optimized dotfiles focused on zsh/nvim startup speed while maintaining functiona
 
 ### No install instructions - patch it together as needed
 
+The repo is laid out like the home folder: `.zshenv` goes in `~`, and everything in `.config` goes in `~/.config`. Plugins and the prompt download themselves the first time you open zsh and Neovim.
+
 `brew bundle --no-upgrade` installs the tools these configs use. Terminal is Ghostty, with an Alacritty config that looks the same.
 
 ### Private settings
