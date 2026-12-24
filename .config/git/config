@@ -1,0 +1,26 @@
+# Git reads this as well as ~/.gitconfig, and ~/.gitconfig wins wherever both set
+# the same thing. Keep your name, email and signing key there: this repo is public.
+
+# delta: syntax-highlighted diffs with line numbers, for diff, show, log -p and add -p
+[core]
+	pager = delta
+[interactive]
+	diffFilter = delta --color-only
+[delta]
+	# n and N jump between files
+	navigate = true
+	line-numbers = true
+
+[diff]
+	# Cleaner hunks, and lines that only moved get their own color
+	algorithm = histogram
+	colorMoved = default
+[merge]
+	# Conflicts also show the original text, not just the two sides
+	conflictStyle = zdiff3
+[push]
+	# First push of a new branch works without --set-upstream
+	autoSetupRemote = true
+[branch]
+	# Most recently used branches first
+	sort = -committerdate
