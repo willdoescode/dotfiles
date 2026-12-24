@@ -177,8 +177,8 @@ require("lazy").setup({
     'neovim/nvim-lspconfig',
     event = { "BufReadPre", "BufNewFile" },
     dependencies = {
-      'williamboman/mason.nvim',
-      'williamboman/mason-lspconfig.nvim',
+      'mason-org/mason.nvim',
+      'mason-org/mason-lspconfig.nvim',
       'hrsh7th/cmp-nvim-lsp',
       {
         'j-hui/fidget.nvim',
@@ -186,29 +186,24 @@ require("lazy").setup({
       },
     },
     config = function()
-      require("mason-lspconfig").setup({
-        ensure_installed = { "lua_ls", "rust_analyzer", "pyright" },
-        automatic_installation = true,
-      })
+      local servers = { 'lua_ls', 'rust_analyzer', 'pyright' }
 
-      local capabilities = require('cmp_nvim_lsp').default_capabilities()
-      local lspconfig = require('lspconfig')
+      -- Tell every server what nvim-cmp can handle, so they send full completions
+      vim.lsp.config('*', { capabilities = require('cmp_nvim_lsp').default_capabilities() })
 
-      local servers = { 'rust_analyzer', 'pyright', 'lua_ls' }
-      for _, lsp in ipairs(servers) do
-        lspconfig[lsp].setup({
-          capabilities = capabilities,
-          flags = {
-            debounce_text_changes = 150,
-          }
-        })
-      end
+      -- Runs once the file is on screen, so opening one never waits for Mason or a server
+      vim.schedule(function()
+        vim.lsp.enable(servers)
+        -- Installs the ones above if they're missing, and turns on anything else you
+        -- install with :Mason
+        require('mason-lspconfig').setup({ ensure_installed = servers })
+      end)
     end,
   },
 
   -- Language server installer. Its own spec so :Mason works before a file is open.
   {
-    'williamboman/mason.nvim',
+    'mason-org/mason.nvim',
     cmd = "Mason",
     opts = {
       ui = {
@@ -230,16 +225,14 @@ require("lazy").setup({
       'hrsh7th/cmp-nvim-lsp',
       'hrsh7th/cmp-buffer',
       'hrsh7th/cmp-path',
-      'L3MON4D3/LuaSnip',
     },
     config = function()
       local cmp = require('cmp')
-      local luasnip = require('luasnip')
 
       cmp.setup({
         snippet = {
           expand = function(args)
-            luasnip.lsp_expand(args.body)
+            vim.snippet.expand(args.body)
           end,
         },
         mapping = cmp.mapping.preset.insert({
@@ -250,7 +243,6 @@ require("lazy").setup({
         }),
         sources = {
           { name = 'nvim_lsp' },
-          { name = 'luasnip' },
           { name = 'buffer', keyword_length = 5 },
           { name = 'path' },
         },
@@ -310,7 +302,17 @@ require("lazy").setup({
     'numToStr/Comment.nvim',
     event = "VeryLazy",
     config = function()
-      require('Comment').setup()
+      require('Comment').setup({
+        -- Since Neovim 0.12, asking for a parser that isn't installed returns nil instead
+        -- of an error. This plugin doesn't expect that, so gcc did nothing in zsh, TOML,
+        -- YAML and so on. For those files, answer before it asks.
+        pre_hook = function(ctx)
+          if vim.treesitter.get_parser(0, nil, { error = false }) then return end
+          local linewise = ctx.ctype == require('Comment.utils').ctype.linewise
+          return require('Comment.ft').get(vim.bo.filetype, ctx.ctype)
+            or (linewise and vim.bo.commentstring or nil)
+        end,
+      })
     end,
   },
 

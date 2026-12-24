@@ -447,7 +447,8 @@ help() {
 ###############################################################################
 #                            EXTERNAL TOOLS                                   #
 ###############################################################################
-# Load theme (p10k)
+# Load theme (p10k), downloading it the first time like zinit above
+[[ -d ~/powerlevel10k ]] || git clone --depth 1 https://github.com/romkatv/powerlevel10k.git ~/powerlevel10k
 source ~/powerlevel10k/powerlevel10k.zsh-theme
 # Prompt config. A p10k config file starts by resetting every POWERLEVEL9K_*
 # option, so only one file ever takes effect: ours, or ~/.p10k.zsh as a fallback.
