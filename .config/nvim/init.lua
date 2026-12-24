@@ -114,47 +114,52 @@ vim.opt.rtp:prepend(lazypath)
 
 -- Fast plugins setup
 require("lazy").setup({
-  -- Essential plugins
+  -- Tree-sitter: syntax highlighting, indentation and text objects.
+  -- `main` is the plugin's rewrite for Neovim 0.12 and newer. The old `master` branch
+  -- throws Lua errors there, for example on any Markdown file with a code block.
+  -- It compiles parsers with `tree-sitter` (brew install tree-sitter-cli).
   {
     'nvim-treesitter/nvim-treesitter',
+    branch = 'main',
+    lazy = false,             -- the plugin doesn't support lazy loading
     build = ':TSUpdate',
-    priority = 1000,
     config = function()
-      require('nvim-treesitter.configs').setup({
-        sync_install = true,
-        ensure_installed = { "lua", "rust", "python", "bash" },
-        highlight = {
-          enable = true,
-          additional_vim_regex_highlighting = { "bash" }
-        },
-        indent = { enable = true },
-        -- Enable additional modules
-        incremental_selection = {
-          enable = true,
-          keymaps = {
-            init_selection = "gnn",
-            node_incremental = "grn",
-            scope_incremental = "grc",
-            node_decremental = "grm",
-          },
-        },
-        textobjects = {
-          enable = true,
-          select = {
-            enable = true,
-            lookahead = true,
-            keymaps = {
-              ["af"] = "@function.outer",
-              ["if"] = "@function.inner",
-              ["ac"] = "@class.outer",
-              ["ic"] = "@class.inner",
-            },
-          },
-        },
+      -- Installs whatever is missing, in the background
+      require('nvim-treesitter').install({ "lua", "rust", "python", "bash", "c" })
+
+      -- Turn highlighting and indentation on in every file that has a parser
+      vim.api.nvim_create_autocmd('FileType', {
+        group = vim.api.nvim_create_augroup('treesitter_start', { clear = true }),
+        callback = function(ev)
+          if not pcall(vim.treesitter.start, ev.buf) then return end
+          local lang = vim.treesitter.language.get_lang(ev.match)
+          if lang and vim.treesitter.query.get(lang, 'indents') then
+            vim.bo[ev.buf].indentexpr = "v:lua.require'nvim-treesitter'.indentexpr()"
+          end
+        end,
       })
+      -- Growing a selection node by node is built into Neovim now: `an` and `in` in
+      -- visual mode, instead of this plugin's old gnn/grn/grc/grm.
     end,
     dependencies = {
-      'nvim-treesitter/nvim-treesitter-textobjects',
+      {
+        'nvim-treesitter/nvim-treesitter-textobjects',
+        branch = 'main',
+        config = function()
+          require('nvim-treesitter-textobjects').setup({ select = { lookahead = true } })
+          local objects = {
+            ["af"] = "@function.outer",
+            ["if"] = "@function.inner",
+            ["ac"] = "@class.outer",
+            ["ic"] = "@class.inner",
+          }
+          for keys, object in pairs(objects) do
+            vim.keymap.set({ 'x', 'o' }, keys, function()
+              require('nvim-treesitter-textobjects.select').select_textobject(object, 'textobjects')
+            end, { desc = object })
+          end
+        end,
+      },
     },
   },
 

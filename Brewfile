@@ -22,3 +22,4 @@ brew "lazygit"            # lg
 
 # Editor
 brew "neovim"
+brew "tree-sitter-cli"    # Neovim builds its syntax parsers with this
